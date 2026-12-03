@@ -88,7 +88,7 @@ class _PalazzettiState:
         )
         return self.merge_telemetry(state_data)
 
-    def _compare_versions(self, v1: str, v2: str):
+    def _compare_versions(self, v1: str, v2: str) -> int:
         v1_tokens = v1.split(".")
         v2_tokens = v2.split(".")
         for token1, token2 in zip(v1_tokens, v2_tokens):
@@ -98,7 +98,7 @@ class _PalazzettiState:
 
     @property
     def has_power_regulation(self) -> bool:
-        return self._device_info["STOVETYPE"] != 8
+        return bool(self._device_info["STOVETYPE"] != 8)
 
     @property
     def has_ecostart(self) -> bool:
@@ -153,11 +153,11 @@ class _PalazzettiState:
 
     @property
     def has_fan_mode_high(self) -> bool:
-        return self._device_info.get("FAN2MODE", 0) == 3
+        return bool(self._device_info.get("FAN2MODE", 0) == 3)
 
     @property
     def has_fan_mode_prop(self) -> bool:
-        return self._device_info.get("FAN2MODE", 0) == 4
+        return bool(self._device_info.get("FAN2MODE", 0) == 4)
 
     @property
     def has_main_fan(self) -> bool:
@@ -173,11 +173,11 @@ class _PalazzettiState:
 
     @property
     def has_leveltronic_pellet_sensor(self) -> bool:
-        return self._device_info.get("PSENSTYPE", 0) == 1
+        return bool(self._device_info.get("PSENSTYPE", 0) == 1)
 
     @property
     def has_capacitive_pellet_sensor(self) -> bool:
-        return self._device_info.get("PSENSTYPE", 0) == 2
+        return bool(self._device_info.get("PSENSTYPE", 0) == 2)
 
     @property
     def pellet_level_min(self) -> float:
@@ -208,11 +208,11 @@ class _PalazzettiState:
 
     @property
     def has_door_control(self) -> bool:
-        return self._device_info.get("DOORMOTOR", 0) == 1
+        return bool(self._device_info.get("DOORMOTOR", 0) == 1)
 
     @property
     def has_light_control(self) -> bool:
-        return self._device_info.get("LIGHTCONT", 0) == 1
+        return bool(self._device_info.get("LIGHTCONT", 0) == 1)
 
     @property
     def product_type(self) -> int:

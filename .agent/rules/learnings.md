@@ -55,3 +55,16 @@ async def update_state(self) -> bool:
   2. Keep public signatures minimal: `def to_dict(self, redact: bool = False) -> dict[str, Any]:` and `def to_json(self, redact: bool = False) -> str:`.
   3. Ensure downstream test suites update their mocks and snapshots directly during the dependency bump.
 
+
+## PEP 561 Packaging (`py.typed`) & Mypy `strict = true` Scoping in `pyproject.toml`
+- **Last Updated**: `2026-12-03T16:11:00Z`
+- **The Issue**: Enabling PEP 561 strict typing compliance (`py.typed` + `mypy --strict`) in a setuptools-based Python package without breaking untyped tests or silently dropping `py.typed` from built distributions.
+- **The Gotcha**:
+  1. In `setuptools`, setting `include_package_data=True` without a `MANIFEST.in` or VCS plugin (`setuptools-scm`) causes `build_py` to rely on `SOURCES.txt` instead of `package_data`, risking missing `py.typed` in wheels/sdists.
+  2. In `mypy` (`2.4.1`), putting `strict = true` inside `[[tool.mypy.overrides]]` leaks globally to untyped `tests/` and `example.py`, while individual strict flags like `warn_redundant_casts` / `warn_unused_configs` emit warnings in per-module overrides.
+  3. Ruff's formatter checks Python code fences inside Markdown files (`docs/plans/*.md`); a standalone keyword argument with a trailing comma (`package_data={...},`) gets reformatted into a 1-tuple unless formatted as a `diff` block or complete call.
+- **The Solution**:
+  1. Remove `include_package_data=True` and set `package_data={"pypalazzetti": ["py.typed"]}` in `setup.py` alongside an empty 0-byte `pypalazzetti/py.typed`; always verify with `uv build`, `tar -tzf`, `python3 -m zipfile -l`, and an isolated `/tmp` downstream `mypy --strict` check against the built `.whl`.
+  2. Enable `strict = true` globally in `[tool.mypy]` and selectively relax `disallow_untyped_defs`, `disallow_incomplete_defs`, `disallow_untyped_calls`, and `warn_unused_ignores` in `[[tool.mypy.overrides]]` for `["tests.*", "example"]`.
+
+
