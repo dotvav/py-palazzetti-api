@@ -49,15 +49,6 @@ class PalazzettiClient:
         self._has_device_info = False
         self._lock = asyncio.Lock()
 
-    @property
-    def _has_properties(self) -> bool:
-        """DEPRECATED - Use _has_device_info instead."""
-        return self._has_device_info
-
-    @_has_properties.setter
-    def _has_properties(self, value: bool) -> None:
-        self._has_device_info = value
-
     async def connect(self) -> bool:
         """Connect to the device."""
         r = await self._execute_command(
@@ -78,8 +69,8 @@ class PalazzettiClient:
             await self.connect()
         return (await self._execute_command(command=COMMAND_CHECK_ONLINE)).success
 
-    async def update_state(self) -> bool:
-        """Update the device's state."""
+    async def update_telemetry(self) -> bool:
+        """Update the device's telemetry."""
         # Connect if not connected yet
         if not self._has_device_info and not await self.connect():
             return False
@@ -88,10 +79,6 @@ class PalazzettiClient:
             await self._execute_command(command=COMMAND_GET_TELEMETRY)
         ).success
         return self.connected
-
-    async def update_telemetry(self) -> bool:
-        """Update the device's telemetry."""
-        return await self.update_state()
 
     @property
     def sw_version(self) -> str:
@@ -126,16 +113,6 @@ class PalazzettiClient:
     @property
     def air_outlet_temperature(self) -> float:
         """Return the air outlet temperature."""
-        return self._state.air_outlet_temperature
-
-    @property
-    def room_temperature(self) -> float:
-        """DEPRECATED - Return the room temperature."""
-        return self._state.current_temperature
-
-    @property
-    def outlet_temperature(self) -> float:
-        """DEPRECATED - Return the outlet temperature."""
         return self._state.air_outlet_temperature
 
     @property
@@ -196,11 +173,6 @@ class PalazzettiClient:
     def status(self) -> int:
         """Return the stove's status."""
         return self._state.status
-
-    @property
-    def fan_speed(self) -> int:
-        """DEPRECATED - Return the fan mode."""
-        return self._state.main_fan_speed
 
     def current_fan_speed(self, fan: FanType = FanType.MAIN) -> int:
         """Return a fan's speed"""
@@ -315,16 +287,6 @@ class PalazzettiClient:
         elif fan == FanType.RIGHT:
             return self._state.has_right_fan
         return False
-
-    @property
-    def fan_speed_min(self) -> int:
-        """DEPRRECATED - Return the minimum fan speed."""
-        return self._state.main_fan_min
-
-    @property
-    def fan_speed_max(self) -> int:
-        """DEPRRECATED - Return the maximum fan speed."""
-        return self._state.main_fan_max
 
     def min_fan_speed(self, fan: FanType = FanType.MAIN) -> int:
         """Return the minimum fan speed."""

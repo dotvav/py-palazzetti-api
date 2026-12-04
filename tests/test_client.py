@@ -79,14 +79,14 @@ async def mock_ready_client(
     ):
         assert await client.connect()
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch(
             "aiohttp.ClientSession.get",
             return_value=MockResponse(status=200, text=alls_response(device=device)),
         ),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     return client
 
@@ -127,11 +127,11 @@ async def test_state_ginger(mock_stdt_response_ok, mock_alls_response_ok):
     ):
         assert await client.connect()
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.is_on
     assert not client.is_heating
@@ -140,7 +140,7 @@ async def test_state_ginger(mock_stdt_response_ok, mock_alls_response_ok):
     assert client.mac == "40:F3:85:71:23:45"
     assert client.pellet_quantity == 1807
     assert client.power_mode == 3
-    assert client.fan_speed == 6
+    assert client.current_fan_speed() == 6
     assert client.status == 51
     assert client.name == "Name"
     temperatures = {
@@ -156,17 +156,17 @@ async def test_set_fan_speed(mock_stdt_response_ok, mock_alls_response_ok):
     """Test the functions that return the state."""
     client = PalazzettiClient("127.0.0.1")
 
-    # Connect and set properties
+    # Connect and set device info
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_stdt_response_ok),
     ):
         assert await client.connect()
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok) as get,
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
         assert await client.set_fan_speed(0)
 
     assert get.mock_calls[-1].args[0].split("=")[-1] == "SET RFAN 0"
@@ -181,11 +181,11 @@ async def test_pellet_quantity_not_sanitize(
         "127.0.0.1", config=PalazzettiClientConfig(pellet_quantity_sanitize=False)
     )
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.pellet_quantity == 1807
 
@@ -193,14 +193,14 @@ async def test_pellet_quantity_not_sanitize(
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_smaller_pqt),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
     assert client.pellet_quantity == 1500
 
-    # Set a smaller PQT
+    # Set a larger PQT
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_larger_pqt),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
     assert client.pellet_quantity == 2000
 
 
@@ -213,11 +213,11 @@ async def test_pellet_quantity_sanitize(
         "127.0.0.1", config=PalazzettiClientConfig(pellet_quantity_sanitize=True)
     )
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.pellet_quantity == 1807
 
@@ -225,14 +225,14 @@ async def test_pellet_quantity_sanitize(
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_smaller_pqt),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
     assert client.pellet_quantity == 1807
 
-    # Set a smaller PQT
+    # Set a larger PQT
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_larger_pqt),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
     assert client.pellet_quantity == 2000
 
 
@@ -271,12 +271,12 @@ async def test_timeout_raises_communication_error():
         patch("aiohttp.ClientSession.get", side_effect=TimeoutError("Async timeout")),
         pytest.raises(CommunicationError, match=r"API request timed out after 25\.0s"),
     ):
-        await client.update_state()
+        await client.update_telemetry()
 
     assert not client.connected
 
 
-async def test_update_state_does_not_refetch_properties_on_reconnect(
+async def test_update_telemetry_does_not_refetch_device_info_on_reconnect(
     mock_stdt_response_ok,
     mock_alls_response_ok,
 ):
@@ -291,11 +291,11 @@ async def test_update_state_does_not_refetch_properties_on_reconnect(
         assert len(mock_get.mock_calls) == 1
         assert "GET STDT" in mock_get.mock_calls[0].args[0]
 
-    # First update_state
+    # First update_telemetry
     with patch(
         "aiohttp.ClientSession.get", return_value=mock_alls_response_ok
     ) as mock_get:
-        assert await client.update_state()
+        assert await client.update_telemetry()
         assert len(mock_get.mock_calls) == 1
         assert "GET ALLS" in mock_get.mock_calls[0].args[0]
         assert client.connected
@@ -306,14 +306,14 @@ async def test_update_state_does_not_refetch_properties_on_reconnect(
         side_effect=aiohttp.ClientConnectionError("Connection lost"),
     ):
         with pytest.raises(CommunicationError):
-            await client.update_state()
+            await client.update_telemetry()
         assert not client.connected
 
     # Reconnect poll: must ONLY send GET ALLS, never GET STDT
     with patch(
         "aiohttp.ClientSession.get", return_value=mock_alls_response_ok
     ) as mock_get:
-        assert await client.update_state()
+        assert await client.update_telemetry()
         assert len(mock_get.mock_calls) == 1
         assert "GET ALLS" in mock_get.mock_calls[0].args[0]
         assert "GET STDT" not in mock_get.mock_calls[0].args[0]
@@ -387,7 +387,7 @@ async def test_light_control():
         "aiohttp.ClientSession.get",
         return_value=MockResponse(status=200, text=alls_with_light),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.has_light_control is True
     assert client.light_status == 1
@@ -447,7 +447,7 @@ async def test_door_control():
         "aiohttp.ClientSession.get",
         return_value=MockResponse(status=200, text=alls_with_door),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.has_door_control is True
     assert client.door_status == 0
@@ -572,46 +572,46 @@ async def test_to_dict_and_to_json_formats():
         client._state.to_dict(legacy=True)  # type: ignore[call-arg]
 
 
-async def test_backward_compatibility_deprecated_api():
-    """Test deprecated methods, properties, and constants."""
-    from pypalazzetti.const import (
-        COMMAND_GET_DEVICE_INFO,
-        COMMAND_GET_TELEMETRY,
-        COMMAND_UPDATE_PROPERTIES,
-        COMMAND_UPDATE_STATE,
-    )
+async def test_removed_deprecated_apis():
+    """Test that deprecated methods, properties, and constants have been removed."""
+    from pypalazzetti import const
 
     client = PalazzettiClient("127.0.0.1")
 
-    # Test _has_properties getter and setter
-    assert client._has_properties is False
-    client._has_properties = True
-    assert client._has_device_info is True
-    assert client._has_properties is True
+    for attr in (
+        "_has_properties",
+        "update_state",
+        "room_temperature",
+        "outlet_temperature",
+        "fan_speed",
+        "fan_speed_min",
+        "fan_speed_max",
+    ):
+        assert not hasattr(client, attr), f"PalazzettiClient.{attr} should be removed"
 
-    # Test merge_properties deprecation warning
-    with pytest.deprecated_call():
-        client._state.merge_properties(
-            _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"TEST_PROP": 1}}')
+    for attr in (
+        "_properties",
+        "_attributes",
+        "merge_properties",
+        "merge_state",
+    ):
+        assert not hasattr(client._state, attr), (
+            f"_PalazzettiState.{attr} should be removed"
         )
-    assert client._state._device_info.get("TEST_PROP") == 1
-    assert client._state._properties.get("TEST_PROP") == 1
 
-    # Test merge_state deprecation warning
-    with pytest.deprecated_call():
-        client._state.merge_state(
-            _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"TEST_ATTR": 2}}')
-        )
-    assert client._state._telemetry.get("TEST_ATTR") == 2
-    assert client._state._attributes.get("TEST_ATTR") == 2
+    for name in (
+        "COMMAND_UPDATE_PROPERTIES",
+        "COMMAND_UPDATE_STATE",
+        "COMMAND_SET_FAN_SPEED",
+        "FAN_SILENT",
+    ):
+        assert not hasattr(const, name), f"const.{name} should be removed"
 
-    # Test constants aliases
-    assert COMMAND_UPDATE_PROPERTIES == COMMAND_GET_DEVICE_INFO
-    assert COMMAND_UPDATE_STATE == COMMAND_GET_TELEMETRY
+    assert "SILENT" not in const.FAN_MODES
 
 
 async def test_update_telemetry(mock_stdt_response_ok, mock_alls_response_ok):
-    """Test update_telemetry alias."""
+    """Test update_telemetry."""
     client = PalazzettiClient("127.0.0.1")
     with patch("aiohttp.ClientSession.get", return_value=mock_stdt_response_ok):
         assert await client.connect()
