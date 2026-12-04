@@ -1,8 +1,16 @@
 # Python Palazzetti API
 
+[![PyPI](https://img.shields.io/pypi/v/pypalazzetti.svg)](https://pypi.org/project/pypalazzetti/)
+[![GitHub Release](https://img.shields.io/github/v/release/dotvav/py-palazzetti-api.svg)](https://github.com/dotvav/py-palazzetti-api/releases)
+[![Python >=3.10](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](https://pypi.org/project/pypalazzetti/)
+[![codecov](https://codecov.io/gh/dotvav/py-palazzetti-api/graph/badge.svg)](https://codecov.io/gh/dotvav/py-palazzetti-api)
+[![Typed: PEP 561](https://img.shields.io/badge/typed-PEP%20561-blue.svg)](https://peps.python.org/pep-0561/)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![License: MIT](https://img.shields.io/github/license/dotvav/py-palazzetti-api.svg)](https://github.com/dotvav/py-palazzetti-api/blob/main/LICENSE)
+
 An async, strictly typed (PEP 561) Python library to monitor and control Palazzetti pellet/wood stoves over the local network through a Palazzetti Connection Box (CBox) or [WPalaControl](https://github.com/Domochip/WPalaControl).
 
-Designed primarily for the [Home Assistant Palazzetti integration](https://www.home-assistant.io/integrations/palazzetti).
+Designed primarily for the [Home Assistant Palazzetti integration](https://www.home-assistant.io/integrations/palazzetti) ([integration source in `home-assistant/core`](https://github.com/home-assistant/core/tree/dev/homeassistant/components/palazzetti)).
 
 ## Installation
 
