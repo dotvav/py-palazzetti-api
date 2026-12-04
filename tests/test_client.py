@@ -9,6 +9,7 @@ import pytest
 from pypalazzetti.client import PalazzettiClient
 from pypalazzetti.config import PalazzettiClientConfig
 from pypalazzetti.exceptions import CommunicationError, ValidationError
+from pypalazzetti.fan import FanType
 from pypalazzetti.state import _PalazzettiAPIData
 from pypalazzetti.temperature import TemperatureDescriptionKey
 
@@ -70,7 +71,7 @@ async def mock_ready_client(
 ):
     client = PalazzettiClient("127.0.0.1")
 
-    # Connect and set properties
+    # Connect and set device info
     with (
         patch(
             "aiohttp.ClientSession.get",
@@ -79,14 +80,14 @@ async def mock_ready_client(
     ):
         assert await client.connect()
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch(
             "aiohttp.ClientSession.get",
             return_value=MockResponse(status=200, text=alls_response(device=device)),
         ),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     return client
 
@@ -121,17 +122,17 @@ async def test_state_ginger(mock_stdt_response_ok, mock_alls_response_ok):
     """Test the functions that return the state."""
     client = PalazzettiClient("127.0.0.1")
 
-    # Connect and set properties
+    # Connect and set device info
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_stdt_response_ok),
     ):
         assert await client.connect()
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.is_on
     assert not client.is_heating
@@ -140,7 +141,7 @@ async def test_state_ginger(mock_stdt_response_ok, mock_alls_response_ok):
     assert client.mac == "40:F3:85:71:23:45"
     assert client.pellet_quantity == 1807
     assert client.power_mode == 3
-    assert client.fan_speed == 6
+    assert client.current_fan_speed() == 6
     assert client.status == 51
     assert client.name == "Name"
     temperatures = {
@@ -156,17 +157,17 @@ async def test_set_fan_speed(mock_stdt_response_ok, mock_alls_response_ok):
     """Test the functions that return the state."""
     client = PalazzettiClient("127.0.0.1")
 
-    # Connect and set properties
+    # Connect and set device info
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_stdt_response_ok),
     ):
         assert await client.connect()
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok) as get,
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
         assert await client.set_fan_speed(0)
 
     assert get.mock_calls[-1].args[0].split("=")[-1] == "SET RFAN 0"
@@ -181,11 +182,11 @@ async def test_pellet_quantity_not_sanitize(
         "127.0.0.1", config=PalazzettiClientConfig(pellet_quantity_sanitize=False)
     )
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.pellet_quantity == 1807
 
@@ -193,14 +194,14 @@ async def test_pellet_quantity_not_sanitize(
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_smaller_pqt),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
     assert client.pellet_quantity == 1500
 
-    # Set a smaller PQT
+    # Set a larger PQT
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_larger_pqt),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
     assert client.pellet_quantity == 2000
 
 
@@ -213,11 +214,11 @@ async def test_pellet_quantity_sanitize(
         "127.0.0.1", config=PalazzettiClientConfig(pellet_quantity_sanitize=True)
     )
 
-    # Set state attributes
+    # Set telemetry
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.pellet_quantity == 1807
 
@@ -225,14 +226,14 @@ async def test_pellet_quantity_sanitize(
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_smaller_pqt),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
     assert client.pellet_quantity == 1807
 
-    # Set a smaller PQT
+    # Set a larger PQT
     with (
         patch("aiohttp.ClientSession.get", return_value=mock_alls_larger_pqt),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
     assert client.pellet_quantity == 2000
 
 
@@ -271,12 +272,12 @@ async def test_timeout_raises_communication_error():
         patch("aiohttp.ClientSession.get", side_effect=TimeoutError("Async timeout")),
         pytest.raises(CommunicationError, match=r"API request timed out after 25\.0s"),
     ):
-        await client.update_state()
+        await client.update_telemetry()
 
     assert not client.connected
 
 
-async def test_update_state_does_not_refetch_properties_on_reconnect(
+async def test_update_telemetry_does_not_refetch_device_info_on_reconnect(
     mock_stdt_response_ok,
     mock_alls_response_ok,
 ):
@@ -291,11 +292,11 @@ async def test_update_state_does_not_refetch_properties_on_reconnect(
         assert len(mock_get.mock_calls) == 1
         assert "GET STDT" in mock_get.mock_calls[0].args[0]
 
-    # First update_state
+    # First update_telemetry
     with patch(
         "aiohttp.ClientSession.get", return_value=mock_alls_response_ok
     ) as mock_get:
-        assert await client.update_state()
+        assert await client.update_telemetry()
         assert len(mock_get.mock_calls) == 1
         assert "GET ALLS" in mock_get.mock_calls[0].args[0]
         assert client.connected
@@ -306,14 +307,14 @@ async def test_update_state_does_not_refetch_properties_on_reconnect(
         side_effect=aiohttp.ClientConnectionError("Connection lost"),
     ):
         with pytest.raises(CommunicationError):
-            await client.update_state()
+            await client.update_telemetry()
         assert not client.connected
 
     # Reconnect poll: must ONLY send GET ALLS, never GET STDT
     with patch(
         "aiohttp.ClientSession.get", return_value=mock_alls_response_ok
     ) as mock_get:
-        assert await client.update_state()
+        assert await client.update_telemetry()
         assert len(mock_get.mock_calls) == 1
         assert "GET ALLS" in mock_get.mock_calls[0].args[0]
         assert "GET STDT" not in mock_get.mock_calls[0].args[0]
@@ -338,9 +339,13 @@ async def test_command_serialization_lock():
         return DelayedResponse(status=200, text=stdt_response())
 
     with patch("aiohttp.ClientSession.get", side_effect=mock_get):
-        t1 = asyncio.create_task(client._execute_command("GET STDT", merge_state=False))
+        t1 = asyncio.create_task(
+            client._execute_command("GET STDT", merge_telemetry=False)
+        )
         await asyncio.sleep(0.005)
-        t2 = asyncio.create_task(client._execute_command("GET ALLS", merge_state=False))
+        t2 = asyncio.create_task(
+            client._execute_command("GET ALLS", merge_telemetry=False)
+        )
         await asyncio.gather(t1, t2)
 
     assert execution_order == ["cmd1", "cmd2"]
@@ -387,7 +392,7 @@ async def test_light_control():
         "aiohttp.ClientSession.get",
         return_value=MockResponse(status=200, text=alls_with_light),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.has_light_control is True
     assert client.light_status == 1
@@ -447,7 +452,7 @@ async def test_door_control():
         "aiohttp.ClientSession.get",
         return_value=MockResponse(status=200, text=alls_with_door),
     ):
-        assert await client.update_state()
+        assert await client.update_telemetry()
 
     assert client.has_door_control is True
     assert client.door_status == 0
@@ -572,49 +577,267 @@ async def test_to_dict_and_to_json_formats():
         client._state.to_dict(legacy=True)  # type: ignore[call-arg]
 
 
-async def test_backward_compatibility_deprecated_api():
-    """Test deprecated methods, properties, and constants."""
-    from pypalazzetti.const import (
-        COMMAND_GET_DEVICE_INFO,
-        COMMAND_GET_TELEMETRY,
-        COMMAND_UPDATE_PROPERTIES,
-        COMMAND_UPDATE_STATE,
-    )
+async def test_removed_deprecated_apis():
+    """Test that deprecated methods, properties, and constants have been removed."""
+    from pypalazzetti import const
 
     client = PalazzettiClient("127.0.0.1")
 
-    # Test _has_properties getter and setter
-    assert client._has_properties is False
-    client._has_properties = True
-    assert client._has_device_info is True
-    assert client._has_properties is True
+    for attr in (
+        "_has_properties",
+        "update_state",
+        "room_temperature",
+        "outlet_temperature",
+        "fan_speed",
+        "fan_speed_min",
+        "fan_speed_max",
+    ):
+        assert not hasattr(client, attr), f"PalazzettiClient.{attr} should be removed"
 
-    # Test merge_properties deprecation warning
-    with pytest.deprecated_call():
-        client._state.merge_properties(
-            _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"TEST_PROP": 1}}')
+    for attr in (
+        "_properties",
+        "_attributes",
+        "merge_properties",
+        "merge_state",
+    ):
+        assert not hasattr(client._state, attr), (
+            f"_PalazzettiState.{attr} should be removed"
         )
-    assert client._state._device_info.get("TEST_PROP") == 1
-    assert client._state._properties.get("TEST_PROP") == 1
 
-    # Test merge_state deprecation warning
-    with pytest.deprecated_call():
-        client._state.merge_state(
-            _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"TEST_ATTR": 2}}')
-        )
-    assert client._state._telemetry.get("TEST_ATTR") == 2
-    assert client._state._attributes.get("TEST_ATTR") == 2
+    for name in (
+        "COMMAND_UPDATE_PROPERTIES",
+        "COMMAND_UPDATE_STATE",
+        "COMMAND_SET_FAN_SPEED",
+        "FAN_SILENT",
+    ):
+        assert not hasattr(const, name), f"const.{name} should be removed"
 
-    # Test constants aliases
-    assert COMMAND_UPDATE_PROPERTIES == COMMAND_GET_DEVICE_INFO
-    assert COMMAND_UPDATE_STATE == COMMAND_GET_TELEMETRY
+    assert "SILENT" not in const.FAN_MODES
 
 
 async def test_update_telemetry(mock_stdt_response_ok, mock_alls_response_ok):
-    """Test update_telemetry alias."""
+    """Test update_telemetry."""
     client = PalazzettiClient("127.0.0.1")
     with patch("aiohttp.ClientSession.get", return_value=mock_stdt_response_ok):
         assert await client.connect()
     with patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok):
         assert await client.update_telemetry()
     assert client.connected
+
+
+async def test_connect_and_update_telemetry_failure():
+    """Test connect and update_telemetry when API reports SUCCESS=false."""
+    client = PalazzettiClient("127.0.0.1")
+    failure = MockResponse(status=200, text='{"SUCCESS": false, "DATA": {}}')
+
+    with patch("aiohttp.ClientSession.get", return_value=failure) as mock_get:
+        assert await client.connect() is False
+        assert not client.connected
+        assert not client._has_device_info
+        assert len(mock_get.mock_calls) == 1
+
+    with patch("aiohttp.ClientSession.get", return_value=failure) as mock_get:
+        assert await client.update_telemetry() is False
+        assert not client.connected
+        # Only GET STDT attempted; GET ALLS skipped because connect() failed
+        assert len(mock_get.mock_calls) == 1
+        assert "GET STDT" in mock_get.mock_calls[0].args[0]
+
+
+async def test_is_online(mock_stdt_response_ok):
+    """Test is_online triggers initial connect and queries GET STAT."""
+    client = PalazzettiClient("127.0.0.1")
+    stat_ok = MockResponse(status=200, text='{"SUCCESS": true, "DATA": {}}')
+    stat_fail = MockResponse(status=200, text='{"SUCCESS": false, "DATA": {}}')
+
+    with patch(
+        "aiohttp.ClientSession.get",
+        side_effect=[mock_stdt_response_ok, stat_ok],
+    ) as mock_get:
+        assert await client.is_online() is True
+        assert len(mock_get.mock_calls) == 2
+        assert "GET STDT" in mock_get.mock_calls[0].args[0]
+        assert "GET STAT" in mock_get.mock_calls[1].args[0]
+
+    # Subsequent call skips GET STDT
+    with patch("aiohttp.ClientSession.get", return_value=stat_fail) as mock_get:
+        assert await client.is_online() is False
+        assert len(mock_get.mock_calls) == 1
+        assert "GET STAT" in mock_get.mock_calls[0].args[0]
+
+
+async def test_invalid_json_raises_communication_error():
+    """Test that invalid JSON responses raise CommunicationError."""
+    client = PalazzettiClient("127.0.0.1")
+    client.connected = True
+
+    with (
+        patch(
+            "aiohttp.ClientSession.get",
+            return_value=MockResponse(status=200, text="not-valid-json"),
+        ),
+        pytest.raises(CommunicationError, match="Invalid API response"),
+    ):
+        await client.connect()
+
+    assert not client.connected
+
+
+async def test_multi_fan_capabilities_and_controls():
+    """Test fan queries and controls for MAIN, LEFT, RIGHT, and unsupported fans."""
+    client = PalazzettiClient("127.0.0.1")
+    client._state.merge_device_info(
+        _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"FAN2TYPE": 4, "FAN2MODE": 3}}')
+    )
+    client._state.merge_telemetry(
+        _PalazzettiAPIData(
+            '{"SUCCESS": true, "DATA": {'
+            '"F2L": 2, "F3L": 3, "F4L": 1, '
+            '"FANLMINMAX": [0, 5, 1, 4, 2, 3]}}'
+        )
+    )
+
+    assert client.has_fan(FanType.MAIN) is True
+    assert client.has_fan(FanType.LEFT) is True
+    assert client.has_fan(FanType.RIGHT) is True
+    assert client.has_fan(FanType.FUMES) is False
+
+    assert client.current_fan_speed(FanType.MAIN) == 2
+    assert client.current_fan_speed(FanType.LEFT) == 3
+    assert client.current_fan_speed(FanType.RIGHT) == 1
+    assert client.current_fan_speed(FanType.FUMES) == 0
+
+    assert client.min_fan_speed(FanType.MAIN) == 0
+    assert client.min_fan_speed(FanType.LEFT) == 1
+    assert client.min_fan_speed(FanType.RIGHT) == 2
+    assert client.min_fan_speed(FanType.FUMES) == 0
+
+    assert client.max_fan_speed(FanType.MAIN) == 5
+    assert client.max_fan_speed(FanType.LEFT) == 4
+    assert client.max_fan_speed(FanType.RIGHT) == 3
+    assert client.max_fan_speed(FanType.FUMES) == 1
+
+    ok = MockResponse(status=200, text='{"SUCCESS": true, "DATA": {}}')
+    with patch("aiohttp.ClientSession.get", return_value=ok) as mock_get:
+        assert await client.set_fan_speed(3, FanType.LEFT) is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "SET FN3L 3"
+
+        assert await client.set_fan_speed(2, FanType.RIGHT) is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "SET FN4L 2"
+
+        assert await client.set_fan_silent() is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "SET SLNT 1"
+
+        assert await client.set_fan_high() is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "SET RFAN 6"
+
+        assert await client.set_fan_auto() is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "SET RFAN 7"
+
+    with pytest.raises(ValidationError, match="not available"):
+        await client.set_fan_speed(1, FanType.FUMES)
+
+    with pytest.raises(ValidationError, match="out of range"):
+        await client.set_fan_speed(99, FanType.MAIN)
+
+
+async def test_set_target_temperature():
+    """Test set_target_temperature in-range and out-of-range handling."""
+    client = await mock_ready_client()
+    ok = MockResponse(status=200, text='{"SUCCESS": true, "DATA": {"SETP": 22}}')
+
+    with patch("aiohttp.ClientSession.get", return_value=ok) as mock_get:
+        assert await client.set_target_temperature(22) is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "SET SETP 22"
+        assert client.target_temperature == 22
+
+    with patch("aiohttp.ClientSession.get", return_value=ok) as mock_get:
+        assert await client.set_target_temperature(1) is False
+        assert await client.set_target_temperature(99) is False
+        assert len(mock_get.mock_calls) == 0
+
+
+async def test_set_power_mode():
+    """Test set_power_mode valid and out-of-range values."""
+    client = await mock_ready_client()
+    ok = MockResponse(status=200, text='{"SUCCESS": true, "DATA": {"PWR": 4}}')
+
+    with patch("aiohttp.ClientSession.get", return_value=ok) as mock_get:
+        assert await client.set_power_mode(4) is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "SET POWR 4"
+        assert client.power_mode == 4
+
+    with pytest.raises(ValidationError, match="Power mode"):
+        await client.set_power_mode(0)
+
+    with pytest.raises(ValidationError, match="Power mode"):
+        await client.set_power_mode(6)
+
+
+async def test_set_on_off():
+    """Test set_on for turning stove on, off, and when switch is unavailable."""
+    client = await mock_ready_client()
+    ok = MockResponse(status=200, text='{"SUCCESS": true, "DATA": {}}')
+
+    with patch("aiohttp.ClientSession.get", return_value=ok) as mock_get:
+        assert await client.set_on(True) is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "CMD ON"
+
+        assert await client.set_on(False) is True
+        assert mock_get.mock_calls[-1].args[0].split("=")[-1] == "CMD OFF"
+
+    # STOVETYPE 8 has no on/off switch
+    client._state._device_info["STOVETYPE"] = 8
+    with pytest.raises(ValidationError, match="Main operation switch not available."):
+        await client.set_on(True)
+
+
+async def test_state_merge_failures_and_version_comparison():
+    """Test state merge failure return values and version comparison tie-breaker."""
+    client = PalazzettiClient("127.0.0.1")
+    fail = _PalazzettiAPIData('{"SUCCESS": false, "DATA": {"X": 1}}')
+
+    assert client._state.merge_device_info(fail) is False
+    assert client._state.merge_telemetry(fail) is False
+    assert client._state._compare_versions("2.1", "2.1.1") < 0
+    assert client._state._compare_versions("2.1.1", "2.1.1") == 0
+
+
+async def test_temperatures_hydro_and_air_outlet():
+    """Test temperature listing for hydro stoves and air outlet probes."""
+    client = PalazzettiClient("127.0.0.1")
+    client._state.merge_device_info(
+        _PalazzettiAPIData(
+            '{"SUCCESS": true, "DATA": {'
+            '"STOVETYPE": 2, "UICONFIG": 1, "MAINTPROBE": 0, "FAN2TYPE": 2}}'
+        )
+    )
+    client._state.merge_telemetry(
+        _PalazzettiAPIData(
+            '{"SUCCESS": true, "DATA": {'
+            '"T1": 55.0, "T2": 48.0, "T3": 0.0, "T4": 32.0, "T5": 21.0}}'
+        )
+    )
+
+    temps = client.list_temperatures()
+    assert [(t.state_property, t.description_key) for t in temps] == [
+        ("T2", TemperatureDescriptionKey.RETURN_WATER_TEMP),
+        ("T4", TemperatureDescriptionKey.AIR_OUTLET_TEMP),
+        ("T1", TemperatureDescriptionKey.T1_HYDRO_TEMP),
+        ("T2", TemperatureDescriptionKey.T2_HYDRO_TEMP),
+    ]
+    assert client.current_temperature == 48.0
+
+    # Hydro UICONFIG 3 -> tank water temp
+    client._state._device_info["UICONFIG"] = 3
+    assert (
+        client.list_temperatures()[0].description_key
+        == TemperatureDescriptionKey.TANK_WATER_TEMP
+    )
+
+    # Hydro UICONFIG 10 -> T5 probe, room temp description
+    client._state._device_info["UICONFIG"] = 10
+    first = client.list_temperatures()[0]
+    assert first.state_property == "T5"
+    assert first.description_key == TemperatureDescriptionKey.ROOM_TEMP
+    assert client.current_temperature == 21.0

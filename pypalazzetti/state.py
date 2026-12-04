@@ -1,7 +1,6 @@
 """Palazzetti data parsing and logic."""
 
 import json
-import warnings
 from typing import Any
 
 from .config import PalazzettiClientConfig
@@ -29,16 +28,6 @@ class _PalazzettiState:
         self._telemetry = {}
         self._config = config
 
-    @property
-    def _properties(self) -> dict[str, Any]:
-        """DEPRECATED - Use _device_info instead."""
-        return self._device_info
-
-    @property
-    def _attributes(self) -> dict[str, Any]:
-        """DEPRECATED - Use _telemetry instead."""
-        return self._telemetry
-
     def merge_device_info(self, state_data: _PalazzettiAPIData) -> bool:
         """Updates the static device information."""
         if state_data.success:
@@ -46,21 +35,11 @@ class _PalazzettiState:
             return True
         return False
 
-    def merge_properties(self, state_data: _PalazzettiAPIData) -> bool:
-        """DEPRECATED - Use merge_device_info instead."""
-        warnings.warn(
-            "merge_properties is deprecated and will be removed in a future release. "
-            "Use merge_device_info instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.merge_device_info(state_data)
-
     def merge_telemetry(
         self,
         state_data: _PalazzettiAPIData,
     ) -> bool:
-        """Updates the telemetry and attributes."""
+        """Updates the telemetry."""
         if state_data.success:
             data = state_data["DATA"]
             if "LIGHT" in data and "LGHT" not in data:
@@ -74,19 +53,6 @@ class _PalazzettiState:
             self._telemetry = self._telemetry | data
             return True
         return False
-
-    def merge_state(
-        self,
-        state_data: _PalazzettiAPIData,
-    ) -> bool:
-        """DEPRECATED - Use merge_telemetry instead."""
-        warnings.warn(
-            "merge_state is deprecated and will be removed in a future release. "
-            "Use merge_telemetry instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.merge_telemetry(state_data)
 
     def _compare_versions(self, v1: str, v2: str) -> int:
         v1_tokens = v1.split(".")
