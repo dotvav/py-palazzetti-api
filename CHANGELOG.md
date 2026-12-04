@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+* Add PEP 561 `py.typed` marker and package it in both sdist and wheel distributions
+* Fix `mypy --strict` errors in `pypalazzetti/state.py` and enable strict mypy checking in `pyproject.toml` and CI
+
 ## 0.2.0
 * BREAKING CHANGE: Remove legacy output format (`properties`, `attributes`) from `to_dict()` and `to_json()`. Output now strictly uses semantic keys (`device_info`, `telemetry`).
 * Clean up `to_dict(redact: bool = False)` and `to_json(redact: bool = False)` signatures by removing legacy compatibility arguments.
