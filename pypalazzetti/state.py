@@ -39,7 +39,7 @@ class _PalazzettiState:
         self,
         state_data: _PalazzettiAPIData,
     ) -> bool:
-        """Updates the telemetry and attributes."""
+        """Updates the telemetry."""
         if state_data.success:
             data = state_data["DATA"]
             if "LIGHT" in data and "LGHT" not in data:

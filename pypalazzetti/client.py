@@ -53,7 +53,7 @@ class PalazzettiClient:
         """Connect to the device."""
         r = await self._execute_command(
             command=COMMAND_GET_DEVICE_INFO,
-            merge_state=False,
+            merge_telemetry=False,
         )
         if r.success:
             self._state.merge_device_info(r)
@@ -107,7 +107,7 @@ class PalazzettiClient:
 
     @property
     def has_air_outlet_temperature(self) -> bool:
-        """Return the air outlet temperature."""
+        """Check if the air outlet temperature sensor is available."""
         return self._state.has_air_outlet_temperature
 
     @property
@@ -117,7 +117,7 @@ class PalazzettiClient:
 
     @property
     def has_wood_combustion_temperature(self) -> bool:
-        """Return the air outlet temperature."""
+        """Check if the wood combustion temperature sensor is available."""
         return self._state.has_wood_combustion_temperature
 
     @property
@@ -324,18 +324,19 @@ class PalazzettiClient:
             temperature >= self._state.target_temperature_min
             and temperature <= self._state.target_temperature_max
         ):
-            res = await self._execute_command(
-                command=COMMAND_SET_TEMPERATURE,
-                parameter=temperature,
-            )
-            return self._state.merge_telemetry(res)
+            return (
+                await self._execute_command(
+                    command=COMMAND_SET_TEMPERATURE,
+                    parameter=temperature,
+                )
+            ).success
         return False
 
     async def set_fan_silent(self) -> bool:
         """Set the fan to silent mode."""
         return (
             await self._execute_command(
-                command=COMMAND_SET_FAN_SILENT, merge_state=True
+                command=COMMAND_SET_FAN_SILENT, merge_telemetry=True
             )
         ).success
 
@@ -372,7 +373,7 @@ class PalazzettiClient:
                 await self._execute_command(
                     command=command,
                     parameter=fan_speed,
-                    merge_state=True,
+                    merge_telemetry=True,
                 )
             ).success
         raise ValidationError(f'Fan "{fan}" speed ({fan_speed}) out of range.')
@@ -405,7 +406,7 @@ class PalazzettiClient:
                 await self._execute_command(
                     command=COMMAND_SET_LIGHT,
                     parameter=1 if on else 0,
-                    merge_state=True,
+                    merge_telemetry=True,
                 )
             ).success
         raise ValidationError("Light control not available.")
@@ -417,7 +418,7 @@ class PalazzettiClient:
                 await self._execute_command(
                     command=COMMAND_SET_DOOR,
                     parameter=1 if open_door else 2,
-                    merge_state=True,
+                    merge_telemetry=True,
                 )
             ).success
         raise ValidationError("Door control not available.")
@@ -426,7 +427,7 @@ class PalazzettiClient:
         self,
         command: str,
         parameter: str | int | None = None,
-        merge_state: bool = True,
+        merge_telemetry: bool = True,
     ) -> _PalazzettiAPIData:
         request_url = API_COMMAND_URL_TEMPLATE.format(
             host=self._hostname,
@@ -453,7 +454,7 @@ class PalazzettiClient:
                 self.connected = False
                 raise CommunicationError("API communication error") from ex
 
-            if merge_state:
+            if merge_telemetry:
                 self._state.merge_telemetry(payload)
             return payload
 
