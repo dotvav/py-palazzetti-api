@@ -1,5 +1,62 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pypalazzetti"
+version = "0.3.0"
+description = "A Python library to access and control a Palazzetti stove through a Palazzetti Connection Box"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Vincent Roukine", email = "vincent.roukine@gmail.com" },
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Home Automation",
+    "Typing :: Typed",
+]
+dependencies = [
+    "aiohttp>=3.10.3",
+]
+
+[project.urls]
+Homepage = "https://github.com/dotvav/py-palazzetti-api"
+Repository = "https://github.com/dotvav/py-palazzetti-api"
+Issues = "https://github.com/dotvav/py-palazzetti-api/issues"
+Changelog = "https://github.com/dotvav/py-palazzetti-api/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+dev = [
+    "mypy",
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "ruff",
+    "syrupy",
+]
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["pypalazzetti*"]
+
+[tool.setuptools.package-data]
+pypalazzetti = ["py.typed"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.mypy]
 python_version = "3.10"

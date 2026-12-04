@@ -1,11 +1,14 @@
 """Test the PalazzettiClient class."""
 
 import asyncio
+import re
+from pathlib import Path
 from unittest.mock import patch
 
 import aiohttp
 import pytest
 
+import pypalazzetti
 from pypalazzetti.client import PalazzettiClient
 from pypalazzetti.config import PalazzettiClientConfig
 from pypalazzetti.exceptions import CommunicationError, ValidationError
@@ -841,3 +844,15 @@ async def test_temperatures_hydro_and_air_outlet():
     assert first.state_property == "T5"
     assert first.description_key == TemperatureDescriptionKey.ROOM_TEMP
     assert client.current_temperature == 21.0
+
+
+def test_version_consistency():
+    """Test that package version matches pyproject.toml and CHANGELOG.md."""
+    root = Path(__file__).resolve().parent.parent
+    pyproject_text = (root / "pyproject.toml").read_text(encoding="utf-8")
+    match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject_text, re.MULTILINE)
+    assert match is not None
+    assert match.group(1) == pypalazzetti.__version__
+
+    changelog_text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert f"## {pypalazzetti.__version__}" in changelog_text
