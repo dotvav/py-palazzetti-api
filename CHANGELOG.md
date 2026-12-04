@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+* BREAKING CHANGE: Remove deprecated `PalazzettiClient` methods and properties: `update_state()` (use `update_telemetry()`), `fan_speed` (use `current_fan_speed()`), `fan_speed_min` (use `min_fan_speed()`), `fan_speed_max` (use `max_fan_speed()`), `room_temperature` (use `current_temperature`), `outlet_temperature` (use `air_outlet_temperature`), and `_has_properties` (use `_has_device_info`)
+* BREAKING CHANGE: Remove deprecated `_PalazzettiState` methods and properties: `merge_properties()` (use `merge_device_info()`), `merge_state()` (use `merge_telemetry()`), `_properties` (use `_device_info`), and `_attributes` (use `_telemetry`)
+* BREAKING CHANGE: Remove deprecated constants from `pypalazzetti.const`: `COMMAND_UPDATE_PROPERTIES` (use `COMMAND_GET_DEVICE_INFO`), `COMMAND_UPDATE_STATE` (use `COMMAND_GET_TELEMETRY`), `COMMAND_SET_FAN_SPEED` (use `COMMAND_SET_MAIN_FAN_SPEED`), and `FAN_SILENT` (also removed from `FAN_MODES`)
+
 ## 0.2.1
 * Add PEP 561 `py.typed` marker and package it in both sdist and wheel distributions
 * Fix `mypy --strict` errors in `pypalazzetti/state.py` and enable strict mypy checking in `pyproject.toml` and CI
