@@ -1,11 +1,20 @@
 """Test the PalazzettiClient class."""
 
 import asyncio
+import re
+import sys
+from pathlib import Path
 from unittest.mock import patch
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 import aiohttp
 import pytest
 
+import pypalazzetti
 from pypalazzetti.client import PalazzettiClient
 from pypalazzetti.config import PalazzettiClientConfig
 from pypalazzetti.exceptions import CommunicationError, ValidationError
@@ -841,3 +850,17 @@ async def test_temperatures_hydro_and_air_outlet():
     assert first.state_property == "T5"
     assert first.description_key == TemperatureDescriptionKey.ROOM_TEMP
     assert client.current_temperature == 21.0
+
+
+def test_version_consistency():
+    """Test that package version matches pyproject.toml and CHANGELOG.md."""
+    root = Path(__file__).resolve().parent.parent
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproject["project"]["version"] == pypalazzetti.__version__
+
+    changelog_text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert re.search(
+        rf"^##\s+{re.escape(pypalazzetti.__version__)}(?:\s|$)",
+        changelog_text,
+        re.MULTILINE,
+    )

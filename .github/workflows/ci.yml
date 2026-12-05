@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: '**/pyproject.toml'
+      - name: Install dependencies
+        run: |
+          pip install -e ".[dev]"
+      - name: Lint and format check with ruff
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Type check with mypy
+        run: |
+          mypy --strict pypalazzetti
+          mypy .
+      - name: Run tests
+        run: |
+          pytest ./tests/ --cov --cov-branch --cov-report=xml
+      - name: Upload results to Codecov
+        if: matrix.python-version == '3.12'
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build distributions
+        run: |
+          pip install build
+          python -m build
+      - name: Verify built artifacts
+        run: |
+          python - <<'EOF'
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          sdists = list(Path("dist").glob("*.tar.gz"))
+          wheels = list(Path("dist").glob("*.whl"))
+          assert len(sdists) == 1, f"Expected 1 sdist, found {sdists}"
+          assert len(wheels) == 1, f"Expected 1 wheel, found {wheels}"
+
+          with tarfile.open(sdists[0], "r:gz") as tf:
+              sdist_names = tf.getnames()
+          assert any(n.endswith("/pypalazzetti/py.typed") for n in sdist_names), (
+              "pypalazzetti/py.typed missing from sdist"
+          )
+
+          with zipfile.ZipFile(wheels[0]) as zf:
+              wheel_names = zf.namelist()
+          assert "pypalazzetti/py.typed" in wheel_names, (
+              "pypalazzetti/py.typed missing from wheel"
+          )
+          assert not any(
+              "tests" in Path(n).parts for n in wheel_names
+          ), f"Unexpected tests/ files in wheel: {wheel_names}"
+          print("Verified sdist and wheel artifacts cleanly.")
+          EOF

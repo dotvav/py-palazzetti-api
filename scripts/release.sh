@@ -1,10 +1,10 @@
 #!/bin/sh
-# Pushes a new version to PyPi
+# Pushes a new version to PyPI
 
 set -e
 
 cd "$(dirname "$0")/.."
 
 rm -rf dist
-python3 setup.py sdist
+python3 -m build
 python3 -m twine upload dist/* --skip-existing
