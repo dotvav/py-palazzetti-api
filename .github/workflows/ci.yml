@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -39,6 +42,7 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
 
   build:
     runs-on: ubuntu-latest
@@ -54,6 +58,29 @@ jobs:
           python -m build
       - name: Verify built artifacts
         run: |
-          tar -tzf dist/*.tar.gz | grep -F 'pypalazzetti/py.typed'
-          python -m zipfile -l dist/*.whl | grep -F 'pypalazzetti/py.typed'
-          ! python -m zipfile -l dist/*.whl | grep -E '(^|\s)tests/'
+          python - <<'EOF'
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          sdists = list(Path("dist").glob("*.tar.gz"))
+          wheels = list(Path("dist").glob("*.whl"))
+          assert len(sdists) == 1, f"Expected 1 sdist, found {sdists}"
+          assert len(wheels) == 1, f"Expected 1 wheel, found {wheels}"
+
+          with tarfile.open(sdists[0], "r:gz") as tf:
+              sdist_names = tf.getnames()
+          assert any(n.endswith("/pypalazzetti/py.typed") for n in sdist_names), (
+              "pypalazzetti/py.typed missing from sdist"
+          )
+
+          with zipfile.ZipFile(wheels[0]) as zf:
+              wheel_names = zf.namelist()
+          assert "pypalazzetti/py.typed" in wheel_names, (
+              "pypalazzetti/py.typed missing from wheel"
+          )
+          assert not any(
+              "tests" in Path(n).parts for n in wheel_names
+          ), f"Unexpected tests/ files in wheel: {wheel_names}"
+          print("Verified sdist and wheel artifacts cleanly.")
+          EOF

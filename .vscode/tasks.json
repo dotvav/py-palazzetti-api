@@ -36,7 +36,7 @@
       {
         "label": "Install all Requirements",
         "type": "shell",
-        "command": "${command:python.interpreterPath} -m pip install -r requirements.txt",
+        "command": "${command:python.interpreterPath} -m pip install -e .",
         "group": {
           "kind": "build",
           "isDefault": true
@@ -50,7 +50,7 @@
       {
         "label": "Install all Test Requirements",
         "type": "shell",
-        "command": "${command:python.interpreterPath} -m pip install -r requirements-test.txt",
+        "command": "${command:python.interpreterPath} -m pip install -e \".[dev]\"",
         "group": {
           "kind": "build",
           "isDefault": true

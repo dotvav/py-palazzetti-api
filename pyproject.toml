@@ -43,6 +43,7 @@ dev = [
     "pytest-cov",
     "ruff",
     "syrupy",
+    "tomli; python_version < '3.11'",
 ]
 
 [tool.setuptools]

@@ -4,6 +4,9 @@ on:
   release:
     types: [created]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -37,12 +40,14 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
 
   deploy:
     runs-on: ubuntu-latest
     needs: [test]
     environment: release
     permissions:
+      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -50,24 +55,41 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: '**/pyproject.toml'
       - name: Verify release version consistency
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           python - <<'EOF'
+          import ast
           import os
           import re
+          import tomllib
           from pathlib import Path
-          import pypalazzetti
 
           tag = os.environ["RELEASE_TAG"]
-          pkg_version = pypalazzetti.__version__
-          pyproject_text = Path("pyproject.toml").read_text(encoding="utf-8")
-          match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject_text, re.MULTILINE)
-          assert match is not None, "Could not find version in pyproject.toml"
-          pyproject_version = match.group(1)
+
+          init_tree = ast.parse(
+              Path("pypalazzetti/__init__.py").read_text(encoding="utf-8")
+          )
+          pkg_version = None
+          for node in init_tree.body:
+              if (
+                  isinstance(node, ast.Assign)
+                  and any(
+                      isinstance(t, ast.Name) and t.id == "__version__"
+                      for t in node.targets
+                  )
+                  and isinstance(node.value, ast.Constant)
+                  and isinstance(node.value.value, str)
+              ):
+                  pkg_version = node.value.value
+                  break
+          assert pkg_version is not None, (
+              "Could not find __version__ string literal in pypalazzetti/__init__.py"
+          )
+
+          pyproject = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          pyproject_version = pyproject["project"]["version"]
           changelog_text = Path("CHANGELOG.md").read_text(encoding="utf-8")
 
           assert pkg_version == pyproject_version, (
@@ -77,9 +99,11 @@ jobs:
           assert tag == f"v{pkg_version}", (
               f"Release tag {tag!r} does not match v{pkg_version!r}"
           )
-          assert f"## {pkg_version}" in changelog_text, (
-              f"CHANGELOG.md is missing section '## {pkg_version}'"
-          )
+          assert re.search(
+              rf"^##\s+{re.escape(pkg_version)}(?:\s|$)",
+              changelog_text,
+              re.MULTILINE,
+          ), f"CHANGELOG.md is missing heading '## {pkg_version}'"
           print(f"Verified release {tag} (version {pkg_version})")
           EOF
       - name: Install build tooling
@@ -90,8 +114,31 @@ jobs:
           python -m build
       - name: Verify built artifacts
         run: |
-          tar -tzf dist/*.tar.gz | grep -F 'pypalazzetti/py.typed'
-          python -m zipfile -l dist/*.whl | grep -F 'pypalazzetti/py.typed'
-          ! python -m zipfile -l dist/*.whl | grep -E '(^|\s)tests/'
+          python - <<'EOF'
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          sdists = list(Path("dist").glob("*.tar.gz"))
+          wheels = list(Path("dist").glob("*.whl"))
+          assert len(sdists) == 1, f"Expected 1 sdist, found {sdists}"
+          assert len(wheels) == 1, f"Expected 1 wheel, found {wheels}"
+
+          with tarfile.open(sdists[0], "r:gz") as tf:
+              sdist_names = tf.getnames()
+          assert any(n.endswith("/pypalazzetti/py.typed") for n in sdist_names), (
+              "pypalazzetti/py.typed missing from sdist"
+          )
+
+          with zipfile.ZipFile(wheels[0]) as zf:
+              wheel_names = zf.namelist()
+          assert "pypalazzetti/py.typed" in wheel_names, (
+              "pypalazzetti/py.typed missing from wheel"
+          )
+          assert not any(
+              "tests" in Path(n).parts for n in wheel_names
+          ), f"Unexpected tests/ files in wheel: {wheel_names}"
+          print("Verified sdist and wheel artifacts cleanly.")
+          EOF
       - name: Publish
         uses: pypa/gh-action-pypi-publish@release/v1
