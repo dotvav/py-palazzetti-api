@@ -128,6 +128,15 @@ Version `0.3.0` removes previously deprecated APIs:
 
 ## Development
 
+Install development dependencies (with `uv` or `pip`):
+
+```bash
+uv sync --extra dev
+# or: pip install -e ".[dev]"
+```
+
+Run checks and tests:
+
 ```bash
 uv run ruff check .
 uv run ruff format --check .
