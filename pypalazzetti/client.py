@@ -74,11 +74,10 @@ class PalazzettiClient:
         # Connect if not connected yet
         if not self._has_device_info and not await self.connect():
             return False
-        # Check if connection was successful before updating
-        self.connected = (
-            await self._execute_command(command=COMMAND_GET_TELEMETRY)
-        ).success
-        return self.connected
+        r = await self._execute_command(command=COMMAND_GET_TELEMETRY)
+        self.connected = r.success
+        # Without LSTATUS, is_on and is_heating cannot be evaluated
+        return self.connected and "LSTATUS" in r["DATA"]
 
     @property
     def sw_version(self) -> str:

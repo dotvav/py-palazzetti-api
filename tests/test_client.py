@@ -653,6 +653,26 @@ async def test_connect_and_update_telemetry_failure():
         assert "GET STDT" in mock_get.mock_calls[0].args[0]
 
 
+async def test_update_telemetry_without_lstatus(
+    mock_stdt_response_ok, mock_alls_response_ok
+):
+    """Test update_telemetry fails when the response has no LSTATUS."""
+    client = PalazzettiClient("127.0.0.1")
+    partial = MockResponse(status=200, text='{"SUCCESS": true, "DATA": {"T1": 20}}')
+
+    with patch("aiohttp.ClientSession.get", return_value=mock_stdt_response_ok):
+        assert await client.connect()
+    with patch("aiohttp.ClientSession.get", return_value=partial):
+        assert await client.update_telemetry() is False
+    # The device answered, so the connection itself is fine
+    assert client.connected
+
+    # A full response afterwards recovers
+    with patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok):
+        assert await client.update_telemetry()
+    assert isinstance(client.is_on, bool)
+
+
 async def test_is_online(mock_stdt_response_ok):
     """Test is_online triggers initial connect and queries GET STAT."""
     client = PalazzettiClient("127.0.0.1")
