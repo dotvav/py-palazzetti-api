@@ -68,3 +68,14 @@ async def update_state(self) -> bool:
   2. Enable `strict = true` globally in `[tool.mypy]` and selectively relax `disallow_untyped_defs`, `disallow_incomplete_defs`, `disallow_untyped_calls`, and `warn_unused_ignores` in `[[tool.mypy.overrides]]` for `["tests.*", "example"]`.
 
 
+
+## `SUCCESS: true` Does Not Guarantee a Complete `GET ALLS` Payload
+- **Last Updated**: `2026-12-19T22:15:00Z`
+- **The Issue**: Home Assistant crashed adding the climate entity with `KeyError: 'LSTATUS'` (home-assistant/core#198418, ET4W) right after a restart.
+- **The Gotcha**: The ConnBox can answer `GET ALLS` with `SUCCESS: true` but without `LSTATUS`. `update_telemetry()` only checked the envelope, so callers treated the update as valid while `is_on`, `is_heating`, `has_on_off_switch` and `has_error` index `LSTATUS` directly.
+- **Solution**: Only report a telemetry update as successful when the response contains `LSTATUS`; `connected` still reflects reachability.
+```python
+r = await self._execute_command(command=COMMAND_GET_TELEMETRY)
+self.connected = r.success
+return self.connected and "LSTATUS" in r["DATA"]
+```

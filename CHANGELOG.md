@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* Fix `update_telemetry()` returning `True` when the telemetry response has no `LSTATUS`, which made `is_on`, `is_heating`, `has_on_off_switch` and `has_error` raise `KeyError` ([#17](https://github.com/dotvav/py-palazzetti-api/issues/17))
+
 ## 0.3.0
 * BREAKING CHANGE: Remove deprecated `PalazzettiClient` methods and properties: `update_state()` (use `update_telemetry()`), `fan_speed` (use `current_fan_speed()`), `fan_speed_min` (use `min_fan_speed()`), `fan_speed_max` (use `max_fan_speed()`), `room_temperature` (use `current_temperature`), `outlet_temperature` (use `air_outlet_temperature`), and `_has_properties` (use `_has_device_info`)
 * BREAKING CHANGE: Remove deprecated `_PalazzettiState` methods and properties: `merge_properties()` (use `merge_device_info()`), `merge_state()` (use `merge_telemetry()`), `_properties` (use `_device_info`), and `_attributes` (use `_telemetry`)
