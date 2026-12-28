@@ -81,17 +81,29 @@ class _PalazzettiState:
 
     @property
     def has_target_temperature(self) -> bool:
-        return self._telemetry.get("SETP") != 0
+        return int(self._telemetry.get("SETP", 0)) != 0
 
     @property
     def has_on_off_switch(self) -> bool:
-        return self._device_info["STOVETYPE"] not in [7, 8] and self._telemetry[
-            "LSTATUS"
-        ] in [0, 1, 6, 7, 9, 11, 12, 51, 501, 504, 505, 506, 507]
+        return self._device_info["STOVETYPE"] not in [7, 8] and self.status in [
+            0,
+            1,
+            6,
+            7,
+            9,
+            11,
+            12,
+            51,
+            501,
+            504,
+            505,
+            506,
+            507,
+        ]
 
     @property
     def has_error(self) -> bool:
-        return int(self._telemetry["LSTATUS"]) >= 1000
+        return self.status >= 1000
 
     @property
     def has_switch_on_multifire_pellet(self) -> bool:
@@ -136,6 +148,13 @@ class _PalazzettiState:
     @property
     def has_right_fan(self) -> bool:
         return int(self._device_info.get("FAN2TYPE", 0)) > 2
+
+    @property
+    def has_pellet_quantity(self) -> bool:
+        return (
+            self._device_info.get("STOVETYPE") not in [7, 8]
+            and "PQT" in self._telemetry
+        )
 
     @property
     def has_leveltronic_pellet_sensor(self) -> bool:
@@ -186,7 +205,7 @@ class _PalazzettiState:
 
     @property
     def is_product_on(self) -> bool:
-        return self._telemetry["STATUS"] not in [0, 1]
+        return int(self._telemetry.get("STATUS", 0)) not in OFF_STATUSES
 
     @property
     def hydro_t1_temperature(self) -> float:
@@ -308,7 +327,9 @@ class _PalazzettiState:
 
     @property
     def status(self) -> int:
-        return int(self._telemetry.get("LSTATUS", 0))
+        if "LSTATUS" in self._telemetry:
+            return int(self._telemetry["LSTATUS"])
+        return int(self._telemetry.get("STATUS", 0))
 
     @property
     def mac(self) -> str:
@@ -324,11 +345,11 @@ class _PalazzettiState:
 
     @property
     def is_on(self) -> bool:
-        return self._telemetry["LSTATUS"] not in OFF_STATUSES
+        return self.status not in OFF_STATUSES
 
     @property
     def is_heating(self) -> bool:
-        return bool(self._telemetry["LSTATUS"] in HEATING_STATUSES)
+        return self.status in HEATING_STATUSES
 
     @property
     def sw_version(self) -> str:

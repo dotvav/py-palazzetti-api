@@ -57,7 +57,7 @@ STATUSES: Final[dict[int, str]] = {
 }
 
 HEATING_STATUSES: Final = [2, 3, 4, 5, 6, 7, 502, 503, 504]
-OFF_STATUSES: Final = [0, 1]
+OFF_STATUSES: Final = [0, 1, 501]
 TEMPERATURE_PROBES: Final = ["T1", "T2", "T3", "T4", "T5"]
 
 FAN_HIGH: Final = "HIGH"

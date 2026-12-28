@@ -1,0 +1,31 @@
+{
+  "INFO": {
+    "RSP": "OK",
+    "CMD": "GET ALLS",
+    "TS": 1798303726
+  },
+  "DATA": {
+    "STATUS": 0,
+    "MBTYPE": 20,
+    "MAC": "XX:XX:XX:XX:XX:XX",
+    "MOD": 1,
+    "VER": 1,
+    "PWR": 5,
+    "SETP": 0,
+    "LGHT": 0,
+    "DOOR": 3,
+    "F2L": 7,
+    "F3L": 0,
+    "F4L": 0,
+    "F2LF": 2,
+    "FANLMINMAX": [0, 5, 0, 5, 0, 5],
+    "IN": 800,
+    "OUT": 1,
+    "T1": 19.7,
+    "T2": 0,
+    "T3": 167.4,
+    "T4": 60.3,
+    "T5": 0
+  },
+  "SUCCESS": true
+}
