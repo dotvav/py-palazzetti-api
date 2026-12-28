@@ -1,0 +1,33 @@
+{
+  "INFO": {
+    "RSP": "OK",
+    "CMD": "GET STDT"
+  },
+  "DATA": {
+    "APLCONN": 1,
+    "MBTYPE": 20,
+    "LABEL": "Camino Soggiorno",
+    "WADR": "x.x.x.x",
+    "MAC": "XX:XX:XX:XX:XX:XX",
+    "WMSK": "255.255.255.0",
+    "WGW": "x.x.x.x",
+    "CBTYPE": "ET4W",
+    "SPLMIN": 0,
+    "SPLMAX": 40,
+    "CONFIG": 0,
+    "FLUID": 0,
+    "MAINTPROBE": 0,
+    "STOVETYPE": 7,
+    "FAN2TYPE": 2,
+    "FAN2MODE": 3,
+    "CHRONOTYPE": 1,
+    "AUTONOMYTYPE": 1,
+    "NOMINALPWR": 0,
+    "DOORMOTOR": 1,
+    "LIGHTCONT": 0,
+    "CLOUD_ENABLED": false,
+    "UICONFIG": 0,
+    "SYSTEM": "2.2.1"
+  },
+  "SUCCESS": true
+}

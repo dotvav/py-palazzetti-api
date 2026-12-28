@@ -76,8 +76,12 @@ class PalazzettiClient:
             return False
         r = await self._execute_command(command=COMMAND_GET_TELEMETRY)
         self.connected = r.success
-        # Without LSTATUS, is_on and is_heating cannot be evaluated
-        return self.connected and "LSTATUS" in r["DATA"]
+        # Without LSTATUS or STATUS, is_on and is_heating cannot be evaluated
+        return (
+            self.connected
+            and isinstance(data := r.get("DATA"), dict)
+            and (data.get("LSTATUS") is not None or data.get("STATUS") is not None)
+        )
 
     @property
     def sw_version(self) -> str:
@@ -93,6 +97,16 @@ class PalazzettiClient:
     def has_on_off_switch(self) -> bool:
         """Return the availability of the on/of switch"""
         return self._state.has_on_off_switch
+
+    @property
+    def has_power_regulation(self) -> bool:
+        """Return the availability of combustion power regulation."""
+        return self._state.has_power_regulation
+
+    @property
+    def has_target_temperature(self) -> bool:
+        """Return the availability of target temperature control."""
+        return self._state.has_target_temperature
 
     @property
     def target_temperature(self) -> int:
@@ -188,6 +202,11 @@ class PalazzettiClient:
     def power_mode(self) -> int:
         """Return the power mode."""
         return self._state.power_mode
+
+    @property
+    def has_pellet_quantity(self) -> bool:
+        """Return the availability of the pellet quantity counter."""
+        return self._state.has_pellet_quantity
 
     @property
     def pellet_quantity(self) -> int:

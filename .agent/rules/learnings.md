@@ -69,13 +69,22 @@ async def update_state(self) -> bool:
 
 
 
-## `SUCCESS: true` Does Not Guarantee a Complete `GET ALLS` Payload
-- **Last Updated**: `2026-12-19T22:15:00Z`
-- **The Issue**: Home Assistant crashed adding the climate entity with `KeyError: 'LSTATUS'` (home-assistant/core#198418, ET4W) right after a restart.
-- **The Gotcha**: The ConnBox can answer `GET ALLS` with `SUCCESS: true` but without `LSTATUS`. `update_telemetry()` only checked the envelope, so callers treated the update as valid while `is_on`, `is_heating`, `has_on_off_switch` and `has_error` index `LSTATUS` directly.
-- **Solution**: Only report a telemetry update as successful when the response contains `LSTATUS`; `connected` still reflects reachability.
+## `SUCCESS: true` Does Not Guarantee a Complete `GET ALLS` Payload (and ET4W `STATUS`-Only Telemetry)
+- **Last Updated**: `2026-12-28T09:05:00Z`
+- **The Issue**: Home Assistant crashed adding the climate entity with `KeyError: 'LSTATUS'` (home-assistant/core#198418, ET4W). Initially patched by requiring `"LSTATUS" in r["DATA"]` in `update_telemetry()`, which then caused ET4W devices to fail every telemetry poll permanently.
+- **The Gotcha**:
+  1. The ConnBox can answer `GET ALLS` with `SUCCESS: true` and an incomplete payload missing both `LSTATUS` and `STATUS` (e.g., transient partial responses).
+  2. Unlike `miniembplug` pellet stoves, **ET4W** ("Easy Tech for Wood", `CBTYPE: "ET4W"`, `STOVETYPE: 7`, `MBTYPE: 20`) **permanently omits `LSTATUS`** and only emits `STATUS` (which also stays `0` even while burning at `T3` up to ~240 °C). Furthermore, pellet fields (`PQT`, `PSENSTYPE`, `PLEVEL`) are absent and `SETP` is always `0`.
+- **The Solution**:
+  1. Require a non-null `LSTATUS` or `STATUS` in `r.get("DATA")` in `update_telemetry()` (`connected` still reflects reachability).
+  2. Resolve `status` from `LSTATUS` when non-null (so `LSTATUS: 0` is not shadowed by `STATUS` while `LSTATUS: null` falls back) and fall back to `STATUS` otherwise; route `is_on`, `is_heating`, `has_on_off_switch`, and `_PalazzettiState.has_error` through `self.status`.
 ```python
+# pypalazzetti/client.py
 r = await self._execute_command(command=COMMAND_GET_TELEMETRY)
 self.connected = r.success
-return self.connected and "LSTATUS" in r["DATA"]
+return (
+    self.connected
+    and isinstance(data := r.get("DATA"), dict)
+    and (data.get("LSTATUS") is not None or data.get("STATUS") is not None)
+)
 ```

@@ -93,7 +93,9 @@ async def mock_ready_client(
     with (
         patch(
             "aiohttp.ClientSession.get",
-            return_value=MockResponse(status=200, text=alls_response(device=device)),
+            return_value=MockResponse(
+                status=200, text=alls_response(device=device, variant=variant)
+            ),
         ),
     ):
         assert await client.update_telemetry()
@@ -253,6 +255,7 @@ async def test_pellet_quantity_sanitize(
         "palazzetti_aurora",
         "palazzetti_beatrice",
         "palazzetti_emily",
+        "palazzetti_et4w",
         "palazzetti_ginger",
         "palazzetti_juliepro2",
     ],
@@ -653,12 +656,15 @@ async def test_connect_and_update_telemetry_failure():
         assert "GET STDT" in mock_get.mock_calls[0].args[0]
 
 
-async def test_update_telemetry_without_lstatus(
+async def test_update_telemetry_without_status(
     mock_stdt_response_ok, mock_alls_response_ok
 ):
-    """Test update_telemetry fails when the response has no LSTATUS."""
+    """Test update_telemetry fails when the response has neither LSTATUS nor STATUS."""
     client = PalazzettiClient("127.0.0.1")
     partial = MockResponse(status=200, text='{"SUCCESS": true, "DATA": {"T1": 20}}')
+    null_status = MockResponse(
+        status=200, text='{"SUCCESS": true, "DATA": {"LSTATUS": null, "STATUS": null}}'
+    )
 
     with patch("aiohttp.ClientSession.get", return_value=mock_stdt_response_ok):
         assert await client.connect()
@@ -667,10 +673,140 @@ async def test_update_telemetry_without_lstatus(
     # The device answered, so the connection itself is fine
     assert client.connected
 
+    with patch("aiohttp.ClientSession.get", return_value=null_status):
+        assert await client.update_telemetry() is False
+    assert client.connected
+
     # A full response afterwards recovers
     with patch("aiohttp.ClientSession.get", return_value=mock_alls_response_ok):
         assert await client.update_telemetry()
     assert isinstance(client.is_on, bool)
+
+
+async def test_state_et4w_cold_and_burning():
+    """Test ET4W wood fireplace telemetry without LSTATUS (cold and burning)."""
+    client = await mock_ready_client(device="palazzetti_et4w")
+
+    assert client.connected is True
+    assert client.name == "Camino Soggiorno"
+    assert client.hw_version == "2.2.1"
+    assert client.sw_version == "X"
+    assert client.status == 0
+    assert client.is_on is False
+    assert client.is_heating is False
+    assert client.has_on_off_switch is False
+    assert client.has_target_temperature is False
+    assert client.has_power_regulation is True
+    assert client.has_pellet_quantity is False
+    assert client.has_pellet_level is False
+    assert client.has_door_control is True
+    assert client.has_light_control is False
+    assert client.has_fan(FanType.MAIN) is True
+    assert client.has_fan(FanType.LEFT) is False
+    assert client.has_fan(FanType.RIGHT) is False
+    assert client.has_fan_auto is True
+    assert client.has_fan_high is True
+    assert client.has_fan_silent is False
+    assert client.current_fan_speed() == 7
+    assert client.power_mode == 5
+    assert client.pellet_quantity == 0
+    assert client.door_status == 0
+    assert client.is_door_open is False
+
+    temperatures = {
+        sensor.description_key: getattr(client, sensor.state_property)
+        for sensor in client.list_temperatures()
+    }
+    assert temperatures == {
+        TemperatureDescriptionKey.ROOM_TEMP: 17.7,
+        TemperatureDescriptionKey.AIR_OUTLET_TEMP: 17.9,
+        TemperatureDescriptionKey.WOOD_COMBUSTION_TEMP: 17.0,
+    }
+
+    # Update with lit-fire capture (STATUS remains 0, temperatures and DOOR change)
+    with patch(
+        "aiohttp.ClientSession.get",
+        return_value=MockResponse(
+            status=200,
+            text=alls_response(device="palazzetti_et4w", variant="burning"),
+        ),
+    ):
+        assert await client.update_telemetry() is True
+
+    assert client.status == 0
+    assert client.is_on is False
+    assert client.is_heating is False
+    assert client.current_temperature == 19.7
+    assert client.wood_combustion_temperature == 167.4
+    assert client.air_outlet_temperature == 60.3
+    assert client.door_status == 3
+
+
+async def test_status_fallback_and_precedence():
+    """Test LSTATUS precedence over STATUS, STATUS fallback, and wood status 501."""
+    client = PalazzettiClient("127.0.0.1")
+    client._state.merge_device_info(
+        _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"STOVETYPE": 1}}')
+    )
+
+    # STATUS fallback when LSTATUS is absent (e.g., burning / error / off=501)
+    client._state.merge_telemetry(
+        _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"STATUS": 504}}')
+    )
+    assert client.status == 504
+    assert client.is_on is True
+    assert client.is_heating is True
+    assert client.has_on_off_switch is True
+    assert client._state.has_error is False
+
+    client._state.merge_telemetry(
+        _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"STATUS": 501}}')
+    )
+    assert client.status == 501
+    assert client.is_on is False
+    assert client.is_heating is False
+    assert client.has_on_off_switch is True
+    assert client._state.is_product_on is False
+
+    client._state.merge_telemetry(
+        _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"STATUS": 1239}}')
+    )
+    assert client.status == 1239
+    assert client.has_on_off_switch is False
+    assert client._state.has_error is True
+
+    # Explicit null LSTATUS falls back to STATUS; null STATUS/SETP/PQT default safely
+    client._state.merge_telemetry(
+        _PalazzettiAPIData(
+            '{"SUCCESS": true, "DATA": {"LSTATUS": null, "STATUS": 504}}'
+        )
+    )
+    assert client.status == 504
+    assert client.is_heating is True
+
+    client._state.merge_telemetry(
+        _PalazzettiAPIData(
+            '{"SUCCESS": true, "DATA": {"LSTATUS": null, "STATUS": null, "SETP": null, "PQT": null}}'
+        )
+    )
+    assert client.status == 0
+    assert client._state.is_product_on is False
+    assert client.has_target_temperature is False
+    assert client.has_pellet_quantity is False
+
+    # LSTATUS takes precedence over STATUS, even when LSTATUS is 0
+    client._state.merge_telemetry(
+        _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"STATUS": 9, "LSTATUS": 51}}')
+    )
+    assert client.status == 51
+    assert client.is_on is True
+
+    client._state.merge_telemetry(
+        _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"STATUS": 9, "LSTATUS": 0}}')
+    )
+    assert client.status == 0
+    assert client.is_on is False
+    assert client.is_heating is False
 
 
 async def test_is_online(mock_stdt_response_ok):
