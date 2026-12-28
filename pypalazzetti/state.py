@@ -81,7 +81,8 @@ class _PalazzettiState:
 
     @property
     def has_target_temperature(self) -> bool:
-        return int(self._telemetry.get("SETP", 0)) != 0
+        setp = self._telemetry.get("SETP")
+        return setp is not None and int(setp) != 0
 
     @property
     def has_on_off_switch(self) -> bool:
@@ -153,7 +154,7 @@ class _PalazzettiState:
     def has_pellet_quantity(self) -> bool:
         return (
             self._device_info.get("STOVETYPE") not in [7, 8]
-            and "PQT" in self._telemetry
+            and self._telemetry.get("PQT") is not None
         )
 
     @property
@@ -205,7 +206,8 @@ class _PalazzettiState:
 
     @property
     def is_product_on(self) -> bool:
-        return int(self._telemetry.get("STATUS", 0)) not in OFF_STATUSES
+        status = self._telemetry.get("STATUS")
+        return status is not None and int(status) not in OFF_STATUSES
 
     @property
     def hydro_t1_temperature(self) -> float:
@@ -327,9 +329,10 @@ class _PalazzettiState:
 
     @property
     def status(self) -> int:
-        if "LSTATUS" in self._telemetry:
-            return int(self._telemetry["LSTATUS"])
-        return int(self._telemetry.get("STATUS", 0))
+        if (lstatus := self._telemetry.get("LSTATUS")) is not None:
+            return int(lstatus)
+        status = self._telemetry.get("STATUS")
+        return int(status) if status is not None else 0
 
     @property
     def mac(self) -> str:

@@ -77,7 +77,11 @@ class PalazzettiClient:
         r = await self._execute_command(command=COMMAND_GET_TELEMETRY)
         self.connected = r.success
         # Without LSTATUS or STATUS, is_on and is_heating cannot be evaluated
-        return self.connected and ("LSTATUS" in r["DATA"] or "STATUS" in r["DATA"])
+        return (
+            self.connected
+            and isinstance(data := r.get("DATA"), dict)
+            and (data.get("LSTATUS") is not None or data.get("STATUS") is not None)
+        )
 
     @property
     def sw_version(self) -> str:

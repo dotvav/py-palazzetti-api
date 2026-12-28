@@ -76,11 +76,15 @@ async def update_state(self) -> bool:
   1. The ConnBox can answer `GET ALLS` with `SUCCESS: true` and an incomplete payload missing both `LSTATUS` and `STATUS` (e.g., transient partial responses).
   2. Unlike `miniembplug` pellet stoves, **ET4W** ("Easy Tech for Wood", `CBTYPE: "ET4W"`, `STOVETYPE: 7`, `MBTYPE: 20`) **permanently omits `LSTATUS`** and only emits `STATUS` (which also stays `0` even while burning at `T3` up to ~240 °C). Furthermore, pellet fields (`PQT`, `PSENSTYPE`, `PLEVEL`) are absent and `SETP` is always `0`.
 - **The Solution**:
-  1. Require `"LSTATUS" in r["DATA"] or "STATUS" in r["DATA"]` in `update_telemetry()` (`connected` still reflects reachability).
-  2. Resolve `status` from `LSTATUS` when the key is present (`"LSTATUS" in self._telemetry` so `LSTATUS: 0` is not shadowed by `STATUS`) and fall back to `STATUS` otherwise; route `is_on`, `is_heating`, `has_error`, and `has_on_off_switch` through `self.status`.
+  1. Require a non-null `LSTATUS` or `STATUS` in `r.get("DATA")` in `update_telemetry()` (`connected` still reflects reachability).
+  2. Resolve `status` from `LSTATUS` when non-null (so `LSTATUS: 0` is not shadowed by `STATUS` while `LSTATUS: null` falls back) and fall back to `STATUS` otherwise; route `is_on`, `is_heating`, `has_on_off_switch`, and `_PalazzettiState.has_error` through `self.status`.
 ```python
 # pypalazzetti/client.py
 r = await self._execute_command(command=COMMAND_GET_TELEMETRY)
 self.connected = r.success
-return self.connected and ("LSTATUS" in r["DATA"] or "STATUS" in r["DATA"])
+return (
+    self.connected
+    and isinstance(data := r.get("DATA"), dict)
+    and (data.get("LSTATUS") is not None or data.get("STATUS") is not None)
+)
 ```

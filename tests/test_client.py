@@ -656,18 +656,25 @@ async def test_connect_and_update_telemetry_failure():
         assert "GET STDT" in mock_get.mock_calls[0].args[0]
 
 
-async def test_update_telemetry_without_lstatus(
+async def test_update_telemetry_without_status(
     mock_stdt_response_ok, mock_alls_response_ok
 ):
     """Test update_telemetry fails when the response has neither LSTATUS nor STATUS."""
     client = PalazzettiClient("127.0.0.1")
     partial = MockResponse(status=200, text='{"SUCCESS": true, "DATA": {"T1": 20}}')
+    null_status = MockResponse(
+        status=200, text='{"SUCCESS": true, "DATA": {"LSTATUS": null, "STATUS": null}}'
+    )
 
     with patch("aiohttp.ClientSession.get", return_value=mock_stdt_response_ok):
         assert await client.connect()
     with patch("aiohttp.ClientSession.get", return_value=partial):
         assert await client.update_telemetry() is False
     # The device answered, so the connection itself is fine
+    assert client.connected
+
+    with patch("aiohttp.ClientSession.get", return_value=null_status):
+        assert await client.update_telemetry() is False
     assert client.connected
 
     # A full response afterwards recovers
@@ -749,6 +756,7 @@ async def test_status_fallback_and_precedence():
     assert client.status == 504
     assert client.is_on is True
     assert client.is_heating is True
+    assert client.has_on_off_switch is True
     assert client._state.has_error is False
 
     client._state.merge_telemetry(
@@ -757,13 +765,34 @@ async def test_status_fallback_and_precedence():
     assert client.status == 501
     assert client.is_on is False
     assert client.is_heating is False
+    assert client.has_on_off_switch is True
     assert client._state.is_product_on is False
 
     client._state.merge_telemetry(
         _PalazzettiAPIData('{"SUCCESS": true, "DATA": {"STATUS": 1239}}')
     )
     assert client.status == 1239
+    assert client.has_on_off_switch is False
     assert client._state.has_error is True
+
+    # Explicit null LSTATUS falls back to STATUS; null STATUS/SETP/PQT default safely
+    client._state.merge_telemetry(
+        _PalazzettiAPIData(
+            '{"SUCCESS": true, "DATA": {"LSTATUS": null, "STATUS": 504}}'
+        )
+    )
+    assert client.status == 504
+    assert client.is_heating is True
+
+    client._state.merge_telemetry(
+        _PalazzettiAPIData(
+            '{"SUCCESS": true, "DATA": {"LSTATUS": null, "STATUS": null, "SETP": null, "PQT": null}}'
+        )
+    )
+    assert client.status == 0
+    assert client._state.is_product_on is False
+    assert client.has_target_temperature is False
+    assert client.has_pellet_quantity is False
 
     # LSTATUS takes precedence over STATUS, even when LSTATUS is 0
     client._state.merge_telemetry(
