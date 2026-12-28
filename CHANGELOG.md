@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
-* Fix `update_telemetry()` returning `True` when the telemetry response has no `LSTATUS`, which made `is_on`, `is_heating`, `has_on_off_switch` and `has_error` raise `KeyError` ([#17](https://github.com/dotvav/py-palazzetti-api/issues/17))
+## 0.3.1
+* Add baseline support for ET4W wood-burning fireplaces (`CBTYPE: "ET4W"`, `STOVETYPE: 7`): accept either `LSTATUS` or `STATUS` in `update_telemetry()`, fall back from `LSTATUS` to `STATUS` in state properties (`status`, `is_on`, `is_heating`, `has_error`, `has_on_off_switch`), and add ET4W test fixtures and snapshots ([#21](https://github.com/dotvav/py-palazzetti-api/issues/21))
+* Add wood off code `501` to `OFF_STATUSES`
+* Expose capability properties `has_pellet_quantity`, `has_target_temperature`, and `has_power_regulation` on `PalazzettiClient`, and default missing `SETP` to `0` in `has_target_temperature`
+* Fix `update_telemetry()` returning `True` when the telemetry response has neither `LSTATUS` nor `STATUS`, which made `is_on`, `is_heating`, `has_on_off_switch` and `has_error` raise `KeyError` ([#17](https://github.com/dotvav/py-palazzetti-api/issues/17))
 
 ## 0.3.0
 * BREAKING CHANGE: Remove deprecated `PalazzettiClient` methods and properties: `update_state()` (use `update_telemetry()`), `fan_speed` (use `current_fan_speed()`), `fan_speed_min` (use `min_fan_speed()`), `fan_speed_max` (use `max_fan_speed()`), `room_temperature` (use `current_temperature`), `outlet_temperature` (use `air_outlet_temperature`), and `_has_properties` (use `_has_device_info`)
